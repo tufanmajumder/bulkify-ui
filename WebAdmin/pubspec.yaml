@@ -39,6 +39,9 @@ dependencies:
   shared_preferences: ^2.5.5
   intl: ^0.19.0
   dotted_line: ^3.3.0
+  firebase_core: ^3.0.0 # Use the latest versions
+  firebase_messaging: ^15.0.0
+  flutter_local_notifications: ^22.3.3
 
 dev_dependencies:
   flutter_test:

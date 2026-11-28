@@ -3574,11 +3574,8 @@ class OrderDetailsScreen extends StatelessWidget {
               }),
             ),
 
-            // Body Section: Accepted vs Driver Assigned/In Transit vs Delivered Mode
+            // Body Section: Accepted vs Driver Assigned/In Transit/Delivered Mode
             Obx(() {
-              if (controller.currentShippingStep.value == 5) {
-                return _buildDeliveredShippingContent(context, controller);
-              }
               if (controller.currentShippingStep.value >= 1) {
                 return _buildInTransitShippingContent(context, controller);
               }
@@ -4217,7 +4214,7 @@ class OrderDetailsScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -4438,7 +4435,7 @@ class OrderDetailsScreen extends StatelessWidget {
         ),
         const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -4562,6 +4559,11 @@ class OrderDetailsScreen extends StatelessWidget {
           : (controller.customer.value.isNotEmpty
                 ? controller.customer.value
                 : 'Customer');
+      final receiverName = controller.customer.value.isNotEmpty
+          ? controller.customer.value
+          : (controller.shippingName.value.isNotEmpty
+                ? controller.shippingName.value
+                : 'Customer');
       final step = controller.currentShippingStep.value;
 
       final activities = <Map<String, String>>[];
@@ -4569,20 +4571,38 @@ class OrderDetailsScreen extends StatelessWidget {
       if (controller.shippingActivities.isNotEmpty) {
         for (final act in controller.shippingActivities) {
           String time = act.timestamp;
+          String title = act.title;
           final titleLower = act.title.toLowerCase();
+          final isDeliveredAct = (titleLower == 'delivered' ||
+                  (titleLower.contains('deliver') &&
+                      !titleLower.contains('out'))) ||
+              titleLower.contains('received');
+
+          // If this is a delivered activity and step < 5 (not marked as delivered yet), do NOT display it
+          if (isDeliveredAct && step < 5) {
+            continue;
+          }
+
           if (titleLower.contains('out') && controller.outForDeliveryTime.value.isNotEmpty) {
             time = controller.outForDeliveryTime.value;
           } else if (titleLower.contains('transit') && controller.inTransitTime.value.isNotEmpty) {
             time = controller.inTransitTime.value;
           } else if (titleLower.contains('pick') && controller.pickedUpTime.value.isNotEmpty) {
             time = controller.pickedUpTime.value;
-          } else if (titleLower.contains('deliver') && controller.deliveredTime.value.isNotEmpty) {
+          } else if (isDeliveredAct && controller.deliveredTime.value.isNotEmpty) {
             time = controller.deliveredTime.value;
           }
+
+          if (isDeliveredAct && step >= 5) {
+            title = 'Received by $receiverName';
+          }
+
           activities.add({
             'time': time,
-            'title': act.title,
-            'subtitle': act.description,
+            'title': title,
+            'subtitle': act.description.isNotEmpty
+                ? act.description
+                : (isDeliveredAct ? 'Driver App · Delivered' : ''),
           });
         }
       } else {
@@ -4651,8 +4671,10 @@ class OrderDetailsScreen extends StatelessWidget {
 
       final hasDelivered = activities.any((a) {
         final t = (a['title'] ?? '').toLowerCase();
-        return t.contains('deliver');
+        return (t.contains('deliver') && !t.contains('out')) || t.contains('received');
       });
+
+      // ONLY display "Received by $receiverName" if step >= 5 (i.e. after pressing "Mark as Delivered")
       if (step >= 5 && !hasDelivered) {
         final delTimeStr = controller.deliveredTime.value.isNotEmpty
             ? controller.deliveredTime.value
@@ -4661,8 +4683,8 @@ class OrderDetailsScreen extends StatelessWidget {
                 : 'Today');
         activities.insert(0, {
           'time': delTimeStr,
-          'title': 'Delivered',
-          'subtitle': 'Order delivered successfully · Driver App',
+          'title': 'Received by $receiverName',
+          'subtitle': 'Driver App · Delivered',
         });
       }
 
@@ -5153,90 +5175,92 @@ class OrderDetailsScreen extends StatelessWidget {
             );
           }),
 
-          const SizedBox(height: 14),
+          if (step < 5) ...[
+            const SizedBox(height: 14),
 
-          // Proof of delivery container
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+            // Proof of delivery container
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Proof of delivery',
+                          style: TextStyle(
+                            fontFamily: 'Public-Sans',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Photo, signature and OTP will appear here once the driver completes delivery',
+                          style: TextStyle(
+                            fontFamily: 'Public-Sans',
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEDF2F7),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'Awaiting',
+                      style: TextStyle(
+                        fontFamily: 'Public-Sans',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
+            const SizedBox(height: 16),
+
+            // Bottom Problem? Row
+            Row(
               children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Proof of delivery',
-                        style: TextStyle(
-                          fontFamily: 'Public-Sans',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Photo, signature and OTP will appear here once the driver completes delivery',
-                        style: TextStyle(
-                          fontFamily: 'Public-Sans',
-                          fontSize: 12,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
+                const Text(
+                  'Problem?',
+                  style: TextStyle(
+                    fontFamily: 'Public-Sans',
+                    fontSize: 12.5,
+                    color: Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDF2F7),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Awaiting',
-                    style: TextStyle(
-                      fontFamily: 'Public-Sans',
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF475569),
-                    ),
-                  ),
-                ),
+                _buildShippingActionBtn('Mark delivery failed', onTap: () {}),
+                const SizedBox(width: 8),
+                _buildShippingActionBtn('Reschedule', onTap: () {}),
+                const SizedBox(width: 8),
+                _buildShippingActionBtn('Cancel shipment', onTap: () {}),
               ],
             ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Bottom Problem? Row
-          Row(
-            children: [
-              const Text(
-                'Problem?',
-                style: TextStyle(
-                  fontFamily: 'Public-Sans',
-                  fontSize: 12.5,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(width: 12),
-              _buildShippingActionBtn('Mark delivery failed', onTap: () {}),
-              const SizedBox(width: 8),
-              _buildShippingActionBtn('Reschedule', onTap: () {}),
-              const SizedBox(width: 8),
-              _buildShippingActionBtn('Cancel shipment', onTap: () {}),
-            ],
-          ),
+          ],
         ],
       ),
     );
