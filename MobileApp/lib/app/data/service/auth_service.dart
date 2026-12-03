@@ -15,8 +15,11 @@ import 'package:get/get.dart' hide Response;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bulkify/app/data/utils/api_manager.dart';
+import 'package:bulkify/app/routes/app_pages.dart';
 
 class AuthService extends GetConnect implements GetxService {
+  static bool _isHandlingSessionExpired = false;
+
   final Dio dio = Dio(
     BaseOptions(
       baseUrl: ApiManager.baseUrl,
@@ -29,6 +32,91 @@ class AuthService extends GetConnect implements GetxService {
       validateStatus: (status) => status != null && status < 500,
     ),
   );
+
+  AuthService() {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (response, handler) {
+          _checkSessionExpired(
+            path: response.requestOptions.path,
+            statusCode: response.statusCode,
+            data: response.data,
+          );
+          handler.next(response);
+        },
+        onError: (DioException e, handler) {
+          _checkSessionExpired(
+            path: e.requestOptions.path,
+            statusCode: e.response?.statusCode,
+            data: e.response?.data,
+          );
+          handler.next(e);
+        },
+      ),
+    );
+  }
+
+  static void _checkSessionExpired({
+    required String path,
+    int? statusCode,
+    dynamic data,
+  }) {
+    // Do not redirect on login/OTP endpoints
+    if (path.contains(ApiManager.loginUrl) ||
+        path.contains(ApiManager.verifyOtpUrl)) {
+      return;
+    }
+
+    Map<String, dynamic>? map;
+    if (data is Map) {
+      map = Map<String, dynamic>.from(data);
+    } else if (data is String && data.trim().startsWith('{')) {
+      try {
+        final decoded = json.decode(data);
+        if (decoded is Map) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    final dynamic bodyCode = map?['code'];
+    final String bodyMsg = (map?['message'] ?? '').toString().trim();
+    final String lowerMsg = bodyMsg.toLowerCase();
+
+    final bool is401 = statusCode == 401 ||
+        bodyCode == 401 ||
+        bodyCode?.toString() == '401';
+    final bool isSessionMsg = lowerMsg.contains('session is invalid') ||
+        lowerMsg.contains('session expired') ||
+        lowerMsg.contains('invalid or expired');
+
+    if (is401 || isSessionMsg) {
+      _handleSessionExpired(
+        bodyMsg.isNotEmpty ? bodyMsg : 'Session is invalid or expired',
+      );
+    }
+  }
+
+  static Future<void> _handleSessionExpired(String message) async {
+    if (_isHandlingSessionExpired) return;
+    _isHandlingSessionExpired = true;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('sessionId');
+
+      if (Get.currentRoute != Routes.LOGIN) {
+        WidgetManager.showAlertSnackBar(message, 3);
+        Get.offAllNamed(Routes.LOGIN);
+      }
+    } catch (e) {
+      print("Error handling session expiry: $e");
+    } finally {
+      Future.delayed(const Duration(seconds: 2), () {
+        _isHandlingSessionExpired = false;
+      });
+    }
+  }
 
   // loginService
   Future<LoginModel?> login1(String name, String pass) async {
@@ -254,10 +342,9 @@ class AuthService extends GetConnect implements GetxService {
       headers['Authorization'] = 'Bearer $cleanToken';
     }
 
-    final String resolvedScope = (scope.isNotEmpty && scope != "active"
-            ? scope
-            : (status ?? scope))
-        .toLowerCase();
+    final String resolvedScope =
+        (scope.isNotEmpty && scope != "active" ? scope : (status ?? scope))
+            .toLowerCase();
 
     final Map<String, dynamic> bodyData = {
       "page": page,
@@ -509,10 +596,13 @@ class AuthService extends GetConnect implements GetxService {
 
       return model;
     } on DioException catch (e) {
+      print("DioException pendingOffer url: ${e.requestOptions.uri}");
       print("DioException pendingOffer status: ${e.response?.statusCode}");
       print("DioException pendingOffer data: ${e.response?.data}");
 
-      if (e.response?.data != null) {
+      if (e.response?.data != null &&
+          (e.response?.data is Map || e.response?.data is List) &&
+          (e.response?.statusCode == 200 || e.response?.statusCode == 201)) {
         return PendingOfferModel.fromAny(e.response!.data);
       }
 
@@ -759,6 +849,93 @@ class AuthService extends GetConnect implements GetxService {
       return null;
     } catch (e) {
       print("General exception in updateOrderStatus: $e");
+      WidgetManager.showAlertSnackBar(StringManager.somethingWentWrong, 3);
+      return null;
+    }
+  }
+
+  // deliverOrderService
+  Future<Map<String, dynamic>?> deliverOrder({
+    required String orderKey,
+    double? latitude,
+    double? longitude,
+    String otp = "",
+    String photo = "",
+    String receivedBy = "",
+    String remarks = "delivered",
+    String signature = "",
+    String? sessionId,
+  }) async {
+    final String url = ApiManager.deliverOrder;
+    String? token = sessionId;
+    if (token == null || token.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      token = prefs.getString('sessionId');
+    }
+
+    final headers = <String, dynamic>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+
+    if (token != null && token.isNotEmpty) {
+      final cleanToken = token.replaceAll('Bearer ', '').trim();
+      headers['Authorization'] = 'Bearer $cleanToken';
+    }
+
+    final Map<String, dynamic> body = {
+      "latitude": latitude,
+      "longitude": longitude,
+      "orderkey": orderKey,
+      "otp": otp,
+      "photo": photo,
+      "receivedby": receivedBy,
+      "remarks": remarks,
+      "signature": signature,
+    };
+
+    print("url in deliverOrder...${ApiManager.baseUrl}$url");
+    print("Authorization token...${headers['Authorization']}");
+    print("body in deliverOrder...$body");
+
+    try {
+      final response = await dio.post(
+        url,
+        data: body,
+        options: Options(headers: headers),
+      );
+      print("deliverOrder status...${response.statusCode}");
+      print("deliverOrder data...${response.data}");
+
+      if (response.data != null) {
+        if (response.data is Map<String, dynamic>) {
+          return response.data as Map<String, dynamic>;
+        } else if (response.data is String) {
+          try {
+            return json.decode(response.data) as Map<String, dynamic>;
+          } catch (_) {}
+        }
+      }
+      return null;
+    } on DioException catch (e) {
+      print("DioException deliverOrder url: ${e.requestOptions.uri}");
+      print("DioException deliverOrder status: ${e.response?.statusCode}");
+      print("DioException deliverOrder data: ${e.response?.data}");
+
+      if (e.response?.data != null &&
+          e.response!.data is Map<String, dynamic>) {
+        return e.response!.data as Map<String, dynamic>;
+      }
+
+      if (e.type == DioExceptionType.connectionError ||
+          e.error is SocketException) {
+        WidgetManager.showAlertSnackBar(StringManager.unableToReachInternet, 3);
+      } else {
+        WidgetManager.showAlertSnackBar(StringManager.somethingWentWrong, 3);
+      }
+      return null;
+    } catch (e) {
+      print("General exception in deliverOrder: $e");
       WidgetManager.showAlertSnackBar(StringManager.somethingWentWrong, 3);
       return null;
     }

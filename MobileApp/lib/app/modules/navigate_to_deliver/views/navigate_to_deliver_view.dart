@@ -219,19 +219,60 @@ class NavigateToDeliverView extends GetView<NavigateToDeliverController> {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          onTap: controller.onArrivedAtLocation,
+                          onTap: controller.onReadyToDeliver,
                           borderRadius: BorderRadius.circular(26.r),
                           child: Center(
-                            child: WidgetManager.customText(
-                              text: "Arrived At Delivery Location",
-                              fontSize: 15.5.sp,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                            child: Obx(
+                              () => controller.isDelivering.value
+                                  ? SizedBox(
+                                      width: 22.r,
+                                      height: 22.r,
+                                      child: const CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : WidgetManager.customText(
+                                      text: "Ready to Deliver",
+                                      fontSize: 15.5.sp,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
                             ),
                           ),
                         ),
                       ),
                     ),
+                    // Container(
+                    //   width: double.infinity,
+                    //   height: 52.h,
+                    //   decoration: BoxDecoration(
+                    //     color: buttonRedBg,
+                    //     borderRadius: BorderRadius.circular(26.r),
+                    //     boxShadow: [
+                    //       BoxShadow(
+                    //         color: buttonRedBg.withValues(alpha: 0.3),
+                    //         blurRadius: 14.r,
+                    //         offset: Offset(0, 5.h),
+                    //       ),
+                    //     ],
+                    //   ),
+                    //   child: Material(
+                    //     color: Colors.transparent,
+                    //     child: InkWell(
+                    //       onTap: controller.onArrivedAtLocation,
+                    //       borderRadius: BorderRadius.circular(26.r),
+                    //       child: Center(
+                    //         child: WidgetManager.customText(
+                    //           text: "Arrived At Delivery Location",
+                    //           fontSize: 15.5.sp,
+                    //           fontWeight: FontWeight.w800,
+                    //           color: Colors.white,
+                    //         ),
+                    //       ),
+                    //     ),
+                    //   ),
+                    // ),
 
                     SizedBox(height: 20.h),
                   ],

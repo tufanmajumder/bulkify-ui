@@ -11,4 +11,6 @@ class ApiManager {
   static const String acceptOrder = "driver/v1/accept";
   static const String rejectOrder = "driver/v1/reject";
   static const String driverStatus = "driver/v1/status";
+  static const String completeOrder = "dispatch/v1/complete";
+  static const String deliverOrder = "dispatch/v1/complete";
 }

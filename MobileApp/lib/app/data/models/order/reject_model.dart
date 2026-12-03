@@ -113,12 +113,14 @@ class Item {
   dynamic deliveryAddress;
   dynamic amount;
   dynamic orderstatus;
+  dynamic shipmentStatus;
   dynamic status;
   dynamic deliveryMethod;
   dynamic customerName;
   dynamic customerPhone;
   dynamic totalTax;
   dynamic taxes;
+  bool paymentStatus;
   List<Map<String, dynamic>> items;
   Map<String, dynamic> raw;
 
@@ -129,12 +131,14 @@ class Item {
     this.deliveryAddress,
     this.amount,
     this.orderstatus,
+    this.shipmentStatus,
     this.status,
     this.deliveryMethod,
     this.customerName,
     this.customerPhone,
     this.totalTax,
     this.taxes,
+    this.paymentStatus = false,
     this.items = const [],
     this.raw = const {},
   });
@@ -284,6 +288,26 @@ class Item {
     dynamic rawTaxes = json["taxes"] ?? json["tax"] ?? json["tax_details"] ?? json["taxdetails"];
     final double calculatedTax = calculateTotalTax(rawTaxes);
 
+    final dynamic rawPaymentStatus = json["paymentstatus"] ??
+        json["paymentStatus"] ??
+        json["payment_status"] ??
+        json["ispaid"] ??
+        json["isPaid"] ??
+        json["is_paid"] ??
+        (json["payment"] is Map
+            ? (json["payment"]["paymentstatus"] ??
+                json["payment"]["paymentStatus"] ??
+                json["payment"]["status"] ??
+                json["payment"]["ispaid"] ??
+                json["payment"]["paid"])
+            : null);
+    final bool resolvedPaymentStatus = parsePaymentStatus(rawPaymentStatus);
+
+    final dynamic resolvedShipmentStatus = json["shipmentstatus"] ??
+        json["shipmentStatus"] ??
+        json["shipment_status"] ??
+        resolvedOrderStatus;
+
     return Item(
       orderNumber: resolvedOrderNum,
       orderKey: resolvedOrderKey,
@@ -291,15 +315,24 @@ class Item {
       deliveryAddress: address,
       amount: resolvedAmount,
       orderstatus: resolvedOrderStatus,
+      shipmentStatus: resolvedShipmentStatus,
       status: resolvedStatus,
       deliveryMethod: resolvedMethod,
       customerName: custName,
       customerPhone: custPhone,
       totalTax: calculatedTax,
       taxes: rawTaxes,
+      paymentStatus: resolvedPaymentStatus,
       items: parsedItems,
       raw: json,
     );
+  }
+
+  static bool parsePaymentStatus(dynamic value) {
+    if (value == null) return false;
+    if (value is bool) return value;
+    final s = value.toString().trim().toLowerCase();
+    return s == 'paid' || s == 'true';
   }
 
   static double calculateTotalTax(dynamic source) {

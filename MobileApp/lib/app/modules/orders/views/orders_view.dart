@@ -291,20 +291,32 @@ class OrdersView extends GetView<OrdersController> {
 
     return GestureDetector(
       onTap: () async {
-        final rawStatus =
-            (order['orderstatus'] ??
-                    order['status'] ??
-                    order['statusText'] ??
-                    '')
-                .toString()
-                .trim()
-                .toLowerCase();
-        final bool isPickedUpOrInTransit = rawStatus.contains('pick') ||
-            rawStatus.contains('transit') ||
-            rawStatus.contains('out_for_delivery') ||
-            (rawStatus.contains('out') && rawStatus.contains('deliver'));
+        final rawShipmentStatus = (order['shipmentstatus'] ??
+                order['shipmentStatus'] ??
+                (order['raw'] is Map
+                    ? (order['raw']['shipmentstatus'] ??
+                        order['raw']['shipmentStatus'] ??
+                        order['raw']['shipment_status'])
+                    : null) ??
+                order['orderstatus'] ??
+                order['status'] ??
+                order['statusText'] ??
+                '')
+            .toString()
+            .trim()
+            .toLowerCase()
+            .replaceAll(' ', '_')
+            .replaceAll('-', '_');
 
-        if (isPickedUpOrInTransit && !rawStatus.contains('delivered')) {
+        final bool shouldNavigateToDeliver =
+            rawShipmentStatus == 'picked_up' ||
+            rawShipmentStatus == 'pickedup' ||
+            rawShipmentStatus == 'in_transit' ||
+            rawShipmentStatus == 'intransit' ||
+            rawShipmentStatus == 'out_for_delivery' ||
+            rawShipmentStatus == 'outfordelivery';
+
+        if (shouldNavigateToDeliver) {
           await Get.toNamed(
             Routes.NAVIGATE_TO_DELIVER,
             arguments: {
