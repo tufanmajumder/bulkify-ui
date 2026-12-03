@@ -455,6 +455,9 @@ class OrderDetailsController extends GetxController {
   final RxList<ShippingActivityModel> shippingActivities =
       <ShippingActivityModel>[].obs;
   final RxInt currentShippingStep = 0.obs;
+  final RxBool isMarkingInTransit = false.obs;
+  final RxBool isMarkingOutForDelivery = false.obs;
+  final RxBool isMarkingDelivered = false.obs;
   final RxString assignedDriverName = ''.obs;
   final RxString assignedDriverPhone = ''.obs;
   final RxString assignedDriverVehicle = ''.obs;
@@ -1586,6 +1589,326 @@ class OrderDetailsController extends GetxController {
     }
   }
 
+  Future<void> markAsInTransit() async {
+    if (isMarkingInTransit.value) return;
+
+    final key = orderKey.value.trim();
+    if (key.isEmpty) {
+      Get.snackbar(
+        'Error',
+        'Order key not found',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+      );
+      return;
+    }
+
+    isMarkingInTransit.value = true;
+    try {
+      final transitRes = await _orderService.updateOrderStatus(
+        orderKey: key,
+        state: "in_transit",
+        latitude: null,
+        longitude: null,
+        reasonCode: "",
+        remarks: "",
+      );
+
+      print("updateOrderStatus (in_transit) result: $transitRes");
+
+      final bool isSuccess = transitRes != null &&
+          (transitRes['success'] == true ||
+              transitRes['code'] == 200 ||
+              transitRes['code'] == "200" ||
+              (transitRes['message']
+                      ?.toString()
+                      .toLowerCase()
+                      .contains('success') ??
+                  false));
+
+      setShippingStep(3);
+
+      if (isSuccess) {
+        Get.snackbar(
+          'Success',
+          transitRes['message']?.toString() ??
+              'Order status updated to In Transit',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: const Color(0xFF10B981),
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 3),
+        );
+      } else {
+        final errMsg = transitRes?['message']?.toString() ??
+            transitRes?['error']?.toString() ??
+            'Status updated locally, backend response was unexpected.';
+        print('[markAsInTransit] Backend response note: $errMsg');
+      }
+
+      // Sync with OrderController if present
+      try {
+        if (Get.isRegistered<OrderController>()) {
+          Get.find<OrderController>().syncOrderUpdates(
+            orderKey: orderKey.value,
+            orderId: orderId.value,
+            orderStatus: orderStatus.value,
+          );
+        }
+      } catch (_) {}
+    } catch (e) {
+      print("Error in markAsInTransit: $e");
+      setShippingStep(3);
+      Get.snackbar(
+        'Error',
+        'Failed to update status on server: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+      );
+    } finally {
+      isMarkingInTransit.value = false;
+    }
+  }
+
+  Future<void> markAsOutForDelivery() async {
+    if (isMarkingOutForDelivery.value) return;
+
+    final key = orderKey.value.trim();
+    if (key.isEmpty) {
+      Get.snackbar(
+        'Error',
+        'Order key not found',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+      );
+      return;
+    }
+
+    isMarkingOutForDelivery.value = true;
+    try {
+      print('[markAsOutForDelivery] Waiting 15 seconds before calling driver/v1/status...');
+      Get.snackbar(
+        'Status Update',
+        'Marking order as out for delivery in 15 seconds...',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF1E293B),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 4),
+      );
+
+      await Future.delayed(const Duration(seconds: 15));
+
+      final deliveryRes = await _orderService.updateOrderStatus(
+        orderKey: key,
+        state: "out_for_delivery",
+        latitude: null,
+        longitude: null,
+        reasonCode: "",
+        remarks: "",
+      );
+
+      print("updateOrderStatus (out_for_delivery) result: $deliveryRes");
+
+      final bool isSuccess = deliveryRes != null &&
+          (deliveryRes['success'] == true ||
+              deliveryRes['code'] == 200 ||
+              deliveryRes['code'] == "200" ||
+              (deliveryRes['message']
+                      ?.toString()
+                      .toLowerCase()
+                      .contains('success') ??
+                  false));
+
+      setShippingStep(4);
+
+      if (isSuccess) {
+        Get.snackbar(
+          'Success',
+          deliveryRes?['message']?.toString() ??
+              'Order status updated to Out for Delivery',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: const Color(0xFF10B981),
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 3),
+        );
+      } else {
+        final errMsg = deliveryRes?['message']?.toString() ??
+            deliveryRes?['error']?.toString() ??
+            'Status updated locally, backend response was unexpected.';
+        print('[markAsOutForDelivery] Backend response note: $errMsg');
+      }
+
+      // Sync with OrderController if present
+      try {
+        if (Get.isRegistered<OrderController>()) {
+          Get.find<OrderController>().syncOrderUpdates(
+            orderKey: orderKey.value,
+            orderId: orderId.value,
+            orderStatus: orderStatus.value,
+          );
+        }
+      } catch (_) {}
+    } catch (e) {
+      print("Error in markAsOutForDelivery: $e");
+      setShippingStep(4);
+      Get.snackbar(
+        'Error',
+        'Failed to update status on server: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+      );
+    } finally {
+      isMarkingOutForDelivery.value = false;
+    }
+  }
+
+  bool get isPaymentPaid {
+    final pStatus = paymentMethod.value.trim().toLowerCase();
+    if (pStatus == 'paid') return true;
+    if (hasExplicitDueAmount.value) {
+      return dueAmount.value <= 0;
+    }
+    if (dueAmountValue <= 0) {
+      return true;
+    }
+    final display = paymentDueDisplay.trim().toLowerCase();
+    return display == 'paid';
+  }
+
+  bool get isOutForDelivery {
+    final shipStatus = shipmentStatus.value.trim().toLowerCase();
+    return currentShippingStep.value == 4 ||
+        shipStatus == 'out for delivery' ||
+        shipStatus == 'out_for_delivery' ||
+        shipStatus.contains('out');
+  }
+
+  Future<void> markAsDelivered() async {
+    if (isMarkingDelivered.value) return;
+
+    final key = orderKey.value.trim();
+    if (key.isEmpty) {
+      Get.snackbar(
+        'Error',
+        'Order key not found',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+      );
+      return;
+    }
+
+    // Only hit deliver API if shipment status is out for delivery
+    if (!isOutForDelivery) {
+      Get.snackbar(
+        'Shipment Not Ready',
+        'Order must be Out for Delivery before marking as delivered.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 4),
+      );
+      return;
+    }
+
+    // Only hit deliver API if payment status is paid
+    if (!isPaymentPaid) {
+      Get.snackbar(
+        'Payment Incomplete',
+        'Need to complete payment before marking order as delivered.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 4),
+      );
+      return;
+    }
+
+    isMarkingDelivered.value = true;
+    try {
+      final completeRes = await _orderService.completeOrder(
+        orderKey: key,
+        latitude: null,
+        longitude: null,
+        otp: "",
+        photo: "",
+        receivedBy: "",
+        remarks: "delivered",
+        signature: "",
+      );
+
+      print("completeOrder result: $completeRes");
+
+      final bool isSuccess = completeRes != null &&
+          (completeRes['success'] == true ||
+              completeRes['code'] == 200 ||
+              completeRes['code'] == "200" ||
+              (completeRes['message']
+                      ?.toString()
+                      .toLowerCase()
+                      .contains('success') ??
+                  false));
+
+      setShippingStep(5);
+      orderStatus.value = 'Delivered';
+
+      if (isSuccess) {
+        Get.snackbar(
+          'Success',
+          completeRes?['message']?.toString() ??
+              'Order marked as delivered successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: const Color(0xFF10B981),
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 3),
+        );
+      } else {
+        final errMsg = completeRes?['message']?.toString() ??
+            completeRes?['error']?.toString() ??
+            'Status updated locally, backend response was unexpected.';
+        print('[markAsDelivered] Backend response note: $errMsg');
+      }
+
+      // Sync with OrderController if present
+      try {
+        if (Get.isRegistered<OrderController>()) {
+          Get.find<OrderController>().syncOrderUpdates(
+            orderKey: orderKey.value,
+            orderId: orderId.value,
+            orderStatus: orderStatus.value,
+          );
+        }
+      } catch (_) {}
+    } catch (e) {
+      print("Error in markAsDelivered: $e");
+      setShippingStep(5);
+      Get.snackbar(
+        'Error',
+        'Failed to complete delivery on server: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+      );
+    } finally {
+      isMarkingDelivered.value = false;
+    }
+  }
+
   void setShippingStep(int index) {
     if (index >= 0 && index < shippingSteps.length) {
       currentShippingStep.value = index;
@@ -1686,6 +2009,8 @@ class OrderDetailsController extends GetxController {
   final ScrollController leftScrollController = ScrollController();
   final ScrollController rightScrollController = ScrollController();
   final ScrollController driverScrollController = ScrollController();
+  final TextEditingController latitudeController = TextEditingController();
+  final TextEditingController longitudeController = TextEditingController();
 
   @override
   void onClose() {
@@ -1693,6 +2018,8 @@ class OrderDetailsController extends GetxController {
     leftScrollController.dispose();
     rightScrollController.dispose();
     driverScrollController.dispose();
+    latitudeController.dispose();
+    longitudeController.dispose();
     super.onClose();
   }
 
@@ -3618,6 +3945,39 @@ class OrderDetailsController extends GetxController {
   Future<void> acceptAllItems() async {
     if (isAcceptingOrder.value) return;
 
+    final String latText = latitudeController.text.trim();
+    final String lngText = longitudeController.text.trim();
+
+    if (latText.isEmpty || lngText.isEmpty) {
+      Get.snackbar(
+        'Location Required',
+        'Please enter both latitude and longitude before accepting the order.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFCF4340),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 8,
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
+
+    final double? parsedLat = double.tryParse(latText);
+    final double? parsedLng = double.tryParse(lngText);
+    if (parsedLat == null || parsedLng == null) {
+      Get.snackbar(
+        'Invalid Location',
+        'Please enter valid numeric values for latitude and longitude.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFCF4340),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 8,
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
+
     final String targetSalesOrderId = (salesOrderId.value.trim().isNotEmpty
         ? salesOrderId.value.trim()
         : orderId.value.trim());
@@ -3655,6 +4015,21 @@ class OrderDetailsController extends GetxController {
               response['error'].toString().trim().isNotEmpty);
 
       if (!isFailure) {
+        // Call latLngOrder API after orderAcceptAll succeeds
+        final String currentOrderKey = orderKey.value.trim();
+        if (currentOrderKey.isNotEmpty) {
+          try {
+            final locRes = await _orderService.updateOrderLocation(
+              orderKey: currentOrderKey,
+              latitude: parsedLat,
+              longitude: parsedLng,
+            );
+            print('[acceptAllItems] latLngOrder result: $locRes');
+          } catch (locErr) {
+            print('[acceptAllItems] latLngOrder error: $locErr');
+          }
+        }
+
         // 1. Immediately hide accept/reject buttons and mark order as accepted
         isAcceptingOrder.value = false;
         isOrderAccepted.value = true;
@@ -3764,6 +4139,23 @@ class OrderDetailsController extends GetxController {
               response['error'].toString().trim().isNotEmpty);
 
       if (!isFailure) {
+        // Call latLngOrder API after orderRejectAll succeeds if lat/lng are provided
+        final double? parsedLat = double.tryParse(latitudeController.text.trim());
+        final double? parsedLng = double.tryParse(longitudeController.text.trim());
+        final String currentOrderKey = orderKey.value.trim();
+        if (parsedLat != null && parsedLng != null && currentOrderKey.isNotEmpty) {
+          try {
+            final locRes = await _orderService.updateOrderLocation(
+              orderKey: currentOrderKey,
+              latitude: parsedLat,
+              longitude: parsedLng,
+            );
+            print('[rejectAllItems] latLngOrder result: $locRes');
+          } catch (locErr) {
+            print('[rejectAllItems] latLngOrder error: $locErr');
+          }
+        }
+
         isRejectingOrder.value = false;
         isOrderAccepted.value = false;
 

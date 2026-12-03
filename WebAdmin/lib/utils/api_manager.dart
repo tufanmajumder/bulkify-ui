@@ -33,4 +33,7 @@ class ApiManager {
   static const String driverAssign = "dispatch/v1/assign";
   static const String driverOrderAccept = "dispatch/v1/assignment";
   static const String driverOrderPush = "notification/v1/orderpush";
+  static const String driverStatus = "driver/v1/status";
+  static const String completeOrder = "dispatch/v1/complete";
+  static const String latLngOrder = "orders/v1/modify-location"; 
 }

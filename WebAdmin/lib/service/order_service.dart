@@ -1726,6 +1726,301 @@ class OrderService extends GetxService {
     return null;
   }
 
+  /// Calls driver/v1/status API endpoint (ApiManager.driverStatus).
+  Future<Map<String, dynamic>?> updateOrderStatus({
+    required String orderKey,
+    String state = "out_for_delivery",
+    double? latitude,
+    double? longitude,
+    String reasonCode = "",
+    String remarks = "",
+    String? token,
+  }) async {
+    final String activeToken = (token != null && token.trim().isNotEmpty)
+        ? token.trim()
+        : await AuthService.getAuthToken();
+    final String base = ApiManager.baseUrl.trim();
+    final String endpoint = ApiManager.driverStatus.trim();
+    final String targetUrl = base.endsWith('/')
+        ? '$base$endpoint'
+        : '$base/$endpoint';
+    final Map<String, String> requestHeaders = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $activeToken',
+    };
+
+    final Map<String, dynamic> payload = {
+      "latitude": latitude,
+      "longitude": longitude,
+      "orderkey": orderKey.trim(),
+      "reasoncode": reasonCode,
+      "remarks": remarks,
+      "state": state,
+    };
+
+    print(
+      '[OrderService.updateOrderStatus] Calling $targetUrl with payload: ${jsonEncode(payload)}',
+    );
+
+    dynamic responseData;
+
+    if (kIsWeb) {
+      try {
+        final httpResponse = await http.post(
+          Uri.parse(targetUrl),
+          headers: requestHeaders,
+          body: jsonEncode(payload),
+        );
+
+        print(
+          '[OrderService.updateOrderStatus] http.post statusCode: ${httpResponse.statusCode}, body: ${httpResponse.body}',
+        );
+
+        if (httpResponse.body.isNotEmpty) {
+          responseData = jsonDecode(httpResponse.body);
+        }
+      } catch (e) {
+        print('[OrderService.updateOrderStatus] http.post error: $e');
+      }
+    }
+
+    if (responseData == null) {
+      try {
+        final response = await dio.post(
+          endpoint,
+          data: jsonEncode(payload),
+          options: Options(
+            contentType: Headers.jsonContentType,
+            headers: requestHeaders,
+          ),
+        );
+        if (response.data != null) {
+          if (response.data is Map<String, dynamic>) {
+            responseData = response.data;
+          } else if (response.data is String) {
+            responseData = jsonDecode(response.data);
+          }
+        }
+      } on DioException catch (e) {
+        if (e.response?.data != null) {
+          if (e.response!.data is Map<String, dynamic>) {
+            responseData = e.response!.data;
+          } else if (e.response!.data is String) {
+            try {
+              responseData = jsonDecode(e.response!.data);
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    }
+
+    print('[OrderService.updateOrderStatus] Response received: $responseData');
+
+    if (responseData is Map<String, dynamic>) {
+      return responseData;
+    } else if (responseData is Map) {
+      return Map<String, dynamic>.from(responseData);
+    }
+    return null;
+  }
+
+  /// Calls dispatch/v1/complete API endpoint (ApiManager.completeOrder).
+  Future<Map<String, dynamic>?> completeOrder({
+    required String orderKey,
+    double? latitude,
+    double? longitude,
+    String otp = "",
+    String photo = "",
+    String receivedBy = "",
+    String remarks = "delivered",
+    String signature = "",
+    String? token,
+  }) async {
+    final String activeToken = (token != null && token.trim().isNotEmpty)
+        ? token.trim()
+        : await AuthService.getAuthToken();
+    final String base = ApiManager.baseUrl.trim();
+    final String endpoint = ApiManager.completeOrder.trim();
+    final String targetUrl = base.endsWith('/')
+        ? '$base$endpoint'
+        : '$base/$endpoint';
+    final Map<String, String> requestHeaders = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $activeToken',
+    };
+
+    final Map<String, dynamic> payload = {
+      "latitude": latitude,
+      "longitude": longitude,
+      "orderkey": orderKey.trim(),
+      "otp": otp,
+      "photo": photo,
+      "receivedby": receivedBy,
+      "remarks": remarks,
+      "signature": signature,
+    };
+
+    print(
+      '[OrderService.completeOrder] Calling $targetUrl with payload: ${jsonEncode(payload)}',
+    );
+
+    dynamic responseData;
+
+    if (kIsWeb) {
+      try {
+        final httpResponse = await http.post(
+          Uri.parse(targetUrl),
+          headers: requestHeaders,
+          body: jsonEncode(payload),
+        );
+
+        print(
+          '[OrderService.completeOrder] http.post statusCode: ${httpResponse.statusCode}, body: ${httpResponse.body}',
+        );
+
+        if (httpResponse.body.isNotEmpty) {
+          responseData = jsonDecode(httpResponse.body);
+        }
+      } catch (e) {
+        print('[OrderService.completeOrder] http.post error: $e');
+      }
+    }
+
+    if (responseData == null) {
+      try {
+        final response = await dio.post(
+          endpoint,
+          data: jsonEncode(payload),
+          options: Options(
+            contentType: Headers.jsonContentType,
+            headers: requestHeaders,
+          ),
+        );
+        if (response.data != null) {
+          if (response.data is Map<String, dynamic>) {
+            responseData = response.data;
+          } else if (response.data is String) {
+            responseData = jsonDecode(response.data);
+          }
+        }
+      } on DioException catch (e) {
+        if (e.response?.data != null) {
+          if (e.response!.data is Map<String, dynamic>) {
+            responseData = e.response!.data;
+          } else if (e.response!.data is String) {
+            try {
+              responseData = jsonDecode(e.response!.data);
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    }
+
+    print('[OrderService.completeOrder] Response received: $responseData');
+
+    if (responseData is Map<String, dynamic>) {
+      return responseData;
+    } else if (responseData is Map) {
+      return Map<String, dynamic>.from(responseData);
+    }
+    return null;
+  }
+
+  /// Calls orders/v1/modify-location API endpoint (ApiManager.latLngOrder).
+  Future<Map<String, dynamic>?> updateOrderLocation({
+    required String orderKey,
+    required double latitude,
+    required double longitude,
+    String? token,
+  }) async {
+    final String activeToken = (token != null && token.trim().isNotEmpty)
+        ? token.trim()
+        : await AuthService.getAuthToken();
+    final String base = ApiManager.baseUrl.trim();
+    final String endpoint = ApiManager.latLngOrder.trim();
+    final String targetUrl = base.endsWith('/')
+        ? '$base$endpoint'
+        : '$base/$endpoint';
+    final Map<String, String> requestHeaders = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $activeToken',
+    };
+
+    final Map<String, dynamic> payload = {
+      "latitude": latitude,
+      "longitude": longitude,
+      "orderkey": orderKey.trim(),
+    };
+
+    print(
+      '[OrderService.updateOrderLocation] Calling $targetUrl with payload: ${jsonEncode(payload)}',
+    );
+
+    dynamic responseData;
+
+    if (kIsWeb) {
+      try {
+        final httpResponse = await http.post(
+          Uri.parse(targetUrl),
+          headers: requestHeaders,
+          body: jsonEncode(payload),
+        );
+
+        print(
+          '[OrderService.updateOrderLocation] http.post statusCode: ${httpResponse.statusCode}, body: ${httpResponse.body}',
+        );
+
+        if (httpResponse.body.isNotEmpty) {
+          responseData = jsonDecode(httpResponse.body);
+        }
+      } catch (e) {
+        print('[OrderService.updateOrderLocation] http.post error: $e');
+      }
+    }
+
+    if (responseData == null) {
+      try {
+        final response = await dio.post(
+          endpoint,
+          data: jsonEncode(payload),
+          options: Options(
+            contentType: Headers.jsonContentType,
+            headers: requestHeaders,
+          ),
+        );
+        if (response.data != null) {
+          if (response.data is Map<String, dynamic>) {
+            responseData = response.data;
+          } else if (response.data is String) {
+            responseData = jsonDecode(response.data);
+          }
+        }
+      } on DioException catch (e) {
+        if (e.response?.data != null) {
+          if (e.response!.data is Map<String, dynamic>) {
+            responseData = e.response!.data;
+          } else if (e.response!.data is String) {
+            try {
+              responseData = jsonDecode(e.response!.data);
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    }
+
+    print('[OrderService.updateOrderLocation] Response received: $responseData');
+
+    if (responseData is Map<String, dynamic>) {
+      return responseData;
+    } else if (responseData is Map) {
+      return Map<String, dynamic>.from(responseData);
+    }
+    return null;
+  }
+
   Future<List<int>?> _fetchPdfFromUrl(String url) async {
     try {
       final res = await http.get(Uri.parse(url));

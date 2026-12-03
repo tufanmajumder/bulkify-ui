@@ -2440,6 +2440,60 @@ class OrderDetailsScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildCoordinateTextField(
+    BuildContext context, {
+    required TextEditingController controller,
+    required String hintText,
+  }) {
+    return SizedBox(
+      width: 130,
+      height: 36,
+      child: TextField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(
+          decimal: true,
+          signed: true,
+        ),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d*')),
+        ],
+        textAlignVertical: TextAlignVertical.center,
+        style: const TextStyle(
+          fontFamily: 'Public Sans',
+          fontSize: 12.5,
+          color: Color(0xFF1E293B),
+        ),
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: const TextStyle(
+            fontFamily: 'Public Sans',
+            fontSize: 12,
+            color: Color(0xFF94A3B8),
+          ),
+          filled: true,
+          fillColor: Colors.white,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 9,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: const BorderSide(color: Color(0xFFCF4340), width: 1.2),
+          ),
+        ),
+      ),
+    );
+  }
+
   // 2. Order Items Card
   Widget _buildOrderItemsCard(
     BuildContext context,
@@ -2464,12 +2518,15 @@ class OrderDetailsScreen extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  Text(
                     'Order Items',
                     style: TextStyle(
                       fontFamily: 'Public-Sans',
@@ -2479,24 +2536,33 @@ class OrderDetailsScreen extends StatelessWidget {
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Obx(() {
-                  if (!controller.isDraftOrPending ||
-                      controller.isOrderAccepted.value) {
-                    return const SizedBox.shrink();
-                  }
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _buildRejectAllButton(context, controller),
-                      const SizedBox(width: 10),
-                      _buildAcceptAllButton(context, controller),
-                    ],
-                  );
-                }),
-              ],
+                  Obx(() {
+                    if (!controller.isDraftOrPending ||
+                        controller.isOrderAccepted.value) {
+                      return const SizedBox.shrink();
+                    }
+                    return Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildCoordinateTextField(
+                          context,
+                          controller: controller.latitudeController,
+                          hintText: 'Latitude',
+                        ),
+                        _buildCoordinateTextField(
+                          context,
+                          controller: controller.longitudeController,
+                          hintText: 'Longitude',
+                        ),
+                        _buildRejectAllButton(context, controller),
+                        _buildAcceptAllButton(context, controller),
+                      ],
+                    );
+                  }),
+                ],
+              ),
             ),
           ),
           const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
@@ -3442,31 +3508,98 @@ class OrderDetailsScreen extends StatelessWidget {
                           if (step >= 1 && step <= 4) ...[
                             const SizedBox(width: 8),
                             InkWell(
-                              onTap: () => controller.setShippingStep(step + 1),
+                              onTap: (controller.isMarkingInTransit.value ||
+                                      controller.isMarkingOutForDelivery.value ||
+                                      controller.isMarkingDelivered.value)
+                                  ? null
+                                  : () {
+                                      if (step == 2) {
+                                        controller.markAsInTransit();
+                                      } else if (step == 3) {
+                                        controller.markAsOutForDelivery();
+                                      } else if (step == 4) {
+                                        controller.markAsDelivered();
+                                      } else {
+                                        controller.setShippingStep(step + 1);
+                                      }
+                                    },
                               borderRadius: BorderRadius.circular(6),
                               child: Container(
                                 height: 34,
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFCF4340),
+                                  color: (controller.isMarkingDelivered.value && step == 4) ||
+                                          (controller.isMarkingOutForDelivery.value && step == 3) ||
+                                          (controller.isMarkingInTransit.value && step == 2)
+                                      ? const Color(0xFFCF4340).withOpacity(0.7)
+                                      : const Color(0xFFCF4340),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: Text(
-                                  step == 1
-                                      ? 'Mark as Picked Up'
-                                      : step == 2
-                                      ? 'Mark as In Transit'
-                                      : step == 3
-                                      ? 'Mark as Out for Delivery'
-                                      : 'Mark as Delivered',
-                                  style: const TextStyle(
-                                    fontFamily: 'Public-Sans',
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white,
-                                  ),
-                                ),
+                                child: (controller.isMarkingDelivered.value && step == 4)
+                                    ? const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          SizedBox(width: 8),
+                                          Text(
+                                            'Delivering...',
+                                            style: TextStyle(
+                                              fontFamily: 'Public-Sans',
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : ((controller.isMarkingOutForDelivery.value && step == 3) ||
+                                            (controller.isMarkingInTransit.value && step == 2))
+                                        ? const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              SizedBox(width: 8),
+                                              Text(
+                                                'Updating...',
+                                                style: TextStyle(
+                                                  fontFamily: 'Public-Sans',
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Text(
+                                            step == 1
+                                                ? 'Mark as Picked Up'
+                                                : step == 2
+                                                ? 'Mark as In Transit'
+                                                : step == 3
+                                                ? 'Mark as Out for Delivery'
+                                                : 'Mark as Delivered',
+                                            style: const TextStyle(
+                                              fontFamily: 'Public-Sans',
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: Colors.white,
+                                            ),
+                                          ),
                               ),
                             ),
                           ],
