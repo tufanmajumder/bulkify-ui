@@ -7,6 +7,7 @@ import 'package:admin_app/controllers/order_controller.dart';
 import 'package:admin_app/models/order_model.dart';
 import 'package:admin_app/service/order_service.dart';
 import 'package:admin_app/utils/blob_downloader.dart';
+import 'package:admin_app/utils/coordinate_validator.dart';
 import 'package:intl/intl.dart';
 
 class PaymentTransactionModel {
@@ -2011,6 +2012,20 @@ class OrderDetailsController extends GetxController {
   final ScrollController driverScrollController = ScrollController();
   final TextEditingController latitudeController = TextEditingController();
   final TextEditingController longitudeController = TextEditingController();
+  final RxBool hasValidCoordinates = false.obs;
+  final RxnString latitudeError = RxnString();
+  final RxnString longitudeError = RxnString();
+
+  void updateCoordinateValidity() {
+    final String latText = latitudeController.text;
+    final String lngText = longitudeController.text;
+    final String? latErr = CoordinateValidator.validateLatitude(latText);
+    final String? lngErr = CoordinateValidator.validateLongitude(lngText);
+
+    latitudeError.value = latText.trim().isEmpty ? null : latErr;
+    longitudeError.value = lngText.trim().isEmpty ? null : lngErr;
+    hasValidCoordinates.value = latErr == null && lngErr == null;
+  }
 
   @override
   void onClose() {
@@ -2018,6 +2033,8 @@ class OrderDetailsController extends GetxController {
     leftScrollController.dispose();
     rightScrollController.dispose();
     driverScrollController.dispose();
+    latitudeController.removeListener(updateCoordinateValidity);
+    longitudeController.removeListener(updateCoordinateValidity);
     latitudeController.dispose();
     longitudeController.dispose();
     super.onClose();
@@ -2026,6 +2043,9 @@ class OrderDetailsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    latitudeController.addListener(updateCoordinateValidity);
+    longitudeController.addListener(updateCoordinateValidity);
+    updateCoordinateValidity();
     String salesorderId = '';
 
     final args = Get.arguments;
@@ -3948,10 +3968,15 @@ class OrderDetailsController extends GetxController {
     final String latText = latitudeController.text.trim();
     final String lngText = longitudeController.text.trim();
 
-    if (latText.isEmpty || lngText.isEmpty) {
+    final String? latErr = CoordinateValidator.validateLatitude(latText);
+    final String? lngErr = CoordinateValidator.validateLongitude(lngText);
+    latitudeError.value = latErr;
+    longitudeError.value = lngErr;
+
+    if (latErr != null || lngErr != null) {
       Get.snackbar(
-        'Location Required',
-        'Please enter both latitude and longitude before accepting the order.',
+        'Invalid Location',
+        latErr ?? lngErr ?? 'Please enter valid latitude and longitude.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: const Color(0xFFCF4340),
         colorText: Colors.white,
@@ -3962,21 +3987,8 @@ class OrderDetailsController extends GetxController {
       return;
     }
 
-    final double? parsedLat = double.tryParse(latText);
-    final double? parsedLng = double.tryParse(lngText);
-    if (parsedLat == null || parsedLng == null) {
-      Get.snackbar(
-        'Invalid Location',
-        'Please enter valid numeric values for latitude and longitude.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFCF4340),
-        colorText: Colors.white,
-        margin: const EdgeInsets.all(16),
-        borderRadius: 8,
-        duration: const Duration(seconds: 3),
-      );
-      return;
-    }
+    final double parsedLat = double.parse(latText);
+    final double parsedLng = double.parse(lngText);
 
     final String targetSalesOrderId = (salesOrderId.value.trim().isNotEmpty
         ? salesOrderId.value.trim()

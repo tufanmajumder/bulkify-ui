@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:admin_app/utils/color_manager.dart';
+import 'package:admin_app/utils/coordinate_validator.dart';
 import 'package:admin_app/utils/receipt_picker.dart';
 import 'package:dotted_line/dotted_line.dart';
 import 'package:flutter/material.dart';
@@ -18,11 +19,13 @@ class OrderDetailsScreen extends StatelessWidget {
     if (clean.isEmpty || clean == 'null' || clean == '-') return clean;
     return clean
         .split(RegExp(r'\s+'))
-        .map((w) => w.isEmpty
-            ? ''
-            : (w.length == 1
-                ? w.toUpperCase()
-                : w[0].toUpperCase() + w.substring(1).toLowerCase()))
+        .map(
+          (w) => w.isEmpty
+              ? ''
+              : (w.length == 1
+                    ? w.toUpperCase()
+                    : w[0].toUpperCase() + w.substring(1).toLowerCase()),
+        )
         .join(' ');
   }
 
@@ -299,12 +302,14 @@ class OrderDetailsScreen extends StatelessWidget {
     final paymentText = controller.paymentDueDisplay;
     final isDue = paymentText.contains('₹');
     final paymentStatus = controller.paymentMethod.value.trim().toLowerCase();
-    final isPaymentPaid = paymentStatus == 'paid' ||
+    final isPaymentPaid =
+        paymentStatus == 'paid' ||
         paymentText.trim().toLowerCase() == 'paid' ||
         controller.orderStatus.value.trim().toLowerCase() == 'paid';
 
     final rawOrderStatus = controller.orderStatus.value.trim();
-    final isVoidStatus = rawOrderStatus.toLowerCase() == 'void' ||
+    final isVoidStatus =
+        rawOrderStatus.toLowerCase() == 'void' ||
         rawOrderStatus.toLowerCase() == 'rejected' ||
         rawOrderStatus.toLowerCase() == 'cancelled';
     final orderStatusText =
@@ -754,59 +759,92 @@ class OrderDetailsScreen extends StatelessWidget {
       }
       final isSelected = !allRejected;
       final isAccepting = controller.isAcceptingOrder.value;
+      // Read Rx values so Obx rebuilds whenever coordinates change
+      final _ = controller.hasValidCoordinates.value;
+      final latErr = CoordinateValidator.validateLatitude(
+        controller.latitudeController.text,
+      );
+      final lngErr = CoordinateValidator.validateLongitude(
+        controller.longitudeController.text,
+      );
+      final canAccept = latErr == null && lngErr == null;
 
-      return InkWell(
-        onTap: isAccepting ? null : () => controller.acceptAllItems(),
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF16A34A) : Colors.white,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFF16A34A), width: 1.0),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (isAccepting) ...[
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+      return Tooltip(
+        message: canAccept
+            ? ''
+            : (latErr ?? lngErr ?? 'Enter latitude and longitude to accept'),
+        child: MouseRegion(
+          cursor: canAccept
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.forbidden,
+          child: Opacity(
+            opacity: canAccept ? 1.0 : 0.45,
+            child: InkWell(
+              onTap: (isAccepting || !canAccept)
+                  ? null
+                  : () => controller.acceptAllItems(),
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF16A34A) : Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: const Color(0xFF16A34A),
+                    width: 1.0,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  'Accepting...',
-                  style: TextStyle(
-                    fontFamily: 'Public Sans',
-                    fontSize: Responsive.sp(context, 11),
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (isAccepting) ...[
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Accepting...',
+                        style: TextStyle(
+                          fontFamily: 'Public Sans',
+                          fontSize: Responsive.sp(context, 11),
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ] else ...[
+                      Icon(
+                        Icons.check_rounded,
+                        color: isSelected
+                            ? Colors.white
+                            : ColorManager.simpleGreen,
+                        size: 15,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Accept',
+                        style: TextStyle(
+                          fontFamily: 'Public Sans',
+                          fontSize: Responsive.sp(context, 11),
+                          fontWeight: FontWeight.w500,
+                          color: isSelected
+                              ? Colors.white
+                              : ColorManager.simpleGreen,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ] else ...[
-                Icon(
-                  Icons.check_rounded,
-                  color: isSelected ? Colors.white : ColorManager.simpleGreen,
-                  size: 15,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Accept',
-                  style: TextStyle(
-                    fontFamily: 'Public Sans',
-                    fontSize: Responsive.sp(context, 11),
-                    fontWeight: FontWeight.w500,
-                    color: isSelected ? Colors.white : ColorManager.simpleGreen,
-                  ),
-                ),
-              ],
-            ],
+              ),
+            ),
           ),
         ),
       );
@@ -849,7 +887,9 @@ class OrderDetailsScreen extends StatelessWidget {
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFCF4340)),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Color(0xFFCF4340),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -2025,16 +2065,21 @@ class OrderDetailsScreen extends StatelessWidget {
                 : 0.0;
             final progress = total > 0 ? (paid / total).clamp(0.0, 1.0) : 0.0;
 
-            final paymentStatus =
-                controller.paymentMethod.value.trim().toLowerCase();
-            final orderStatus =
-                controller.orderStatus.value.trim().toLowerCase();
-            final paymentText =
-                controller.paymentDueDisplay.trim().toLowerCase();
-            final isVoid = orderStatus == 'void' ||
+            final paymentStatus = controller.paymentMethod.value
+                .trim()
+                .toLowerCase();
+            final orderStatus = controller.orderStatus.value
+                .trim()
+                .toLowerCase();
+            final paymentText = controller.paymentDueDisplay
+                .trim()
+                .toLowerCase();
+            final isVoid =
+                orderStatus == 'void' ||
                 orderStatus == 'rejected' ||
                 orderStatus == 'cancelled';
-            final isPaid = paymentStatus == 'paid' ||
+            final isPaid =
+                paymentStatus == 'paid' ||
                 orderStatus == 'paid' ||
                 paymentText == 'paid' ||
                 (due <= 0 && (total > 0 || paid > 0));
@@ -2369,13 +2414,31 @@ class OrderDetailsScreen extends StatelessWidget {
                                                         ),
                                                   ),
                                                   child: Text(
-                                                    tx.status.trim().toLowerCase() == 'paid'
+                                                    tx.status
+                                                                .trim()
+                                                                .toLowerCase() ==
+                                                            'paid'
                                                         ? 'Paid'
-                                                        : (tx.status.trim().isEmpty || tx.status.trim() == 'null'
-                                                            ? '-'
-                                                            : (tx.status.trim().length == 1
-                                                                ? tx.status.trim().toUpperCase()
-                                                                : tx.status.trim()[0].toUpperCase() + tx.status.trim().substring(1))),
+                                                        : (tx.status
+                                                                      .trim()
+                                                                      .isEmpty ||
+                                                                  tx.status
+                                                                          .trim() ==
+                                                                      'null'
+                                                              ? '-'
+                                                              : (tx.status
+                                                                            .trim()
+                                                                            .length ==
+                                                                        1
+                                                                    ? tx.status
+                                                                          .trim()
+                                                                          .toUpperCase()
+                                                                    : tx.status
+                                                                              .trim()[0]
+                                                                              .toUpperCase() +
+                                                                          tx.status.trim().substring(
+                                                                            1,
+                                                                          ))),
                                                     style: const TextStyle(
                                                       fontSize: 13,
                                                       fontWeight:
@@ -2444,52 +2507,88 @@ class OrderDetailsScreen extends StatelessWidget {
     BuildContext context, {
     required TextEditingController controller,
     required String hintText,
+    ValueChanged<String>? onChanged,
+    String? errorText,
   }) {
+    final bool hasError = errorText != null && errorText.isNotEmpty;
     return SizedBox(
-      width: 130,
-      height: 36,
-      child: TextField(
-        controller: controller,
-        keyboardType: const TextInputType.numberWithOptions(
-          decimal: true,
-          signed: true,
-        ),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d*')),
+      width: 145,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 36,
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              maxLines: 1,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d*')),
+              ],
+              textAlignVertical: TextAlignVertical.center,
+              style: const TextStyle(
+                fontFamily: 'Public Sans',
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF64748B),
+              ),
+              decoration: InputDecoration(
+                hintText: hintText,
+                hintStyle: const TextStyle(
+                  fontFamily: 'Public Sans',
+                  fontSize: 12,
+                  color: Color(0xFF94A3B8),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+                constraints: const BoxConstraints.tightFor(height: 36),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 0,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide(
+                    color: hasError
+                        ? const Color(0xFFCF4340)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide(
+                    color: hasError
+                        ? const Color(0xFFCF4340)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: const BorderSide(
+                    color: Color(0xFFCF4340),
+                    width: 1.2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (hasError) ...[
+            const SizedBox(height: 4),
+            Text(
+              errorText,
+              style: const TextStyle(
+                fontFamily: 'Public Sans',
+                fontSize: 10.5,
+                color: Color(0xFFCF4340),
+              ),
+            ),
+          ],
         ],
-        textAlignVertical: TextAlignVertical.center,
-        style: const TextStyle(
-          fontFamily: 'Public Sans',
-          fontSize: 12.5,
-          color: Color(0xFF1E293B),
-        ),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: const TextStyle(
-            fontFamily: 'Public Sans',
-            fontSize: 12,
-            color: Color(0xFF94A3B8),
-          ),
-          filled: true,
-          fillColor: Colors.white,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 9,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFCF4340), width: 1.2),
-          ),
-        ),
       ),
     );
   }
@@ -2537,24 +2636,32 @@ class OrderDetailsScreen extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Obx(() {
-                    if (!controller.isDraftOrPending ||
+                    if (controller.isLoading.value ||
+                        controller.orderItems.isEmpty ||
+                        !controller.isDraftOrPending ||
                         controller.isOrderAccepted.value) {
                       return const SizedBox.shrink();
                     }
                     return Wrap(
                       spacing: 10,
                       runSpacing: 10,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.start,
                       children: [
                         _buildCoordinateTextField(
                           context,
                           controller: controller.latitudeController,
                           hintText: 'Latitude',
+                          errorText: controller.latitudeError.value,
+                          onChanged: (_) =>
+                              controller.updateCoordinateValidity(),
                         ),
                         _buildCoordinateTextField(
                           context,
                           controller: controller.longitudeController,
                           hintText: 'Longitude',
+                          errorText: controller.longitudeError.value,
+                          onChanged: (_) =>
+                              controller.updateCoordinateValidity(),
                         ),
                         _buildRejectAllButton(context, controller),
                         _buildAcceptAllButton(context, controller),
@@ -2984,16 +3091,21 @@ class OrderDetailsScreen extends StatelessWidget {
                                               Expanded(
                                                 flex: 2,
                                                 child: Obx(() {
-                                                  final currentStatus = controller
-                                                      .orderStatus.value
-                                                      .trim()
-                                                      .toLowerCase();
+                                                  final currentStatus =
+                                                      controller
+                                                          .orderStatus
+                                                          .value
+                                                          .trim()
+                                                          .toLowerCase();
                                                   final isVoidOrRejected =
                                                       currentStatus == 'void' ||
-                                                      currentStatus == 'rejected' ||
-                                                      currentStatus == 'cancelled';
+                                                      currentStatus ==
+                                                          'rejected' ||
+                                                      currentStatus ==
+                                                          'cancelled';
 
-                                                  final isAccepted = !isVoidOrRejected &&
+                                                  final isAccepted =
+                                                      !isVoidOrRejected &&
                                                       (item.isAccepted.value ||
                                                           controller
                                                               .isOrderAccepted
@@ -3481,8 +3593,8 @@ class OrderDetailsScreen extends StatelessWidget {
                                               strokeWidth: 2,
                                               valueColor:
                                                   AlwaysStoppedAnimation<Color>(
-                                                Color(0xFFCF4340),
-                                              ),
+                                                    Color(0xFFCF4340),
+                                                  ),
                                             ),
                                           )
                                         : const Icon(
@@ -3508,8 +3620,11 @@ class OrderDetailsScreen extends StatelessWidget {
                           if (step >= 1 && step <= 4) ...[
                             const SizedBox(width: 8),
                             InkWell(
-                              onTap: (controller.isMarkingInTransit.value ||
-                                      controller.isMarkingOutForDelivery.value ||
+                              onTap:
+                                  (controller.isMarkingInTransit.value ||
+                                      controller
+                                          .isMarkingOutForDelivery
+                                          .value ||
                                       controller.isMarkingDelivered.value)
                                   ? null
                                   : () {
@@ -3526,17 +3641,29 @@ class OrderDetailsScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                               child: Container(
                                 height: 34,
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: (controller.isMarkingDelivered.value && step == 4) ||
-                                          (controller.isMarkingOutForDelivery.value && step == 3) ||
-                                          (controller.isMarkingInTransit.value && step == 2)
+                                  color:
+                                      (controller.isMarkingDelivered.value &&
+                                              step == 4) ||
+                                          (controller
+                                                  .isMarkingOutForDelivery
+                                                  .value &&
+                                              step == 3) ||
+                                          (controller
+                                                  .isMarkingInTransit
+                                                  .value &&
+                                              step == 2)
                                       ? const Color(0xFFCF4340).withOpacity(0.7)
                                       : const Color(0xFFCF4340),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: (controller.isMarkingDelivered.value && step == 4)
+                                child:
+                                    (controller.isMarkingDelivered.value &&
+                                        step == 4)
                                     ? const Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
@@ -3560,46 +3687,52 @@ class OrderDetailsScreen extends StatelessWidget {
                                           ),
                                         ],
                                       )
-                                    : ((controller.isMarkingOutForDelivery.value && step == 3) ||
-                                            (controller.isMarkingInTransit.value && step == 2))
-                                        ? const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              SizedBox(
-                                                width: 14,
-                                                height: 14,
-                                                child: CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              SizedBox(width: 8),
-                                              Text(
-                                                'Updating...',
-                                                style: TextStyle(
-                                                  fontFamily: 'Public-Sans',
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : Text(
-                                            step == 1
-                                                ? 'Mark as Picked Up'
-                                                : step == 2
-                                                ? 'Mark as In Transit'
-                                                : step == 3
-                                                ? 'Mark as Out for Delivery'
-                                                : 'Mark as Delivered',
-                                            style: const TextStyle(
+                                    : ((controller
+                                                  .isMarkingOutForDelivery
+                                                  .value &&
+                                              step == 3) ||
+                                          (controller
+                                                  .isMarkingInTransit
+                                                  .value &&
+                                              step == 2))
+                                    ? const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          SizedBox(width: 8),
+                                          Text(
+                                            'Updating...',
+                                            style: TextStyle(
                                               fontFamily: 'Public-Sans',
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w500,
                                               color: Colors.white,
                                             ),
                                           ),
+                                        ],
+                                      )
+                                    : Text(
+                                        step == 1
+                                            ? 'Mark as Picked Up'
+                                            : step == 2
+                                            ? 'Mark as In Transit'
+                                            : step == 3
+                                            ? 'Mark as Out for Delivery'
+                                            : 'Mark as Delivered',
+                                        style: const TextStyle(
+                                          fontFamily: 'Public-Sans',
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                               ),
                             ),
                           ],
@@ -3942,7 +4075,9 @@ class OrderDetailsScreen extends StatelessWidget {
                                                     CrossAxisAlignment.start,
                                                 children: [
                                                   Text(
-                                                    _formatTitleCase(driver.name),
+                                                    _formatTitleCase(
+                                                      driver.name,
+                                                    ),
                                                     style: const TextStyle(
                                                       fontFamily: 'Public-Sans',
                                                       fontSize: 13.5,
@@ -4257,16 +4392,17 @@ class OrderDetailsScreen extends StatelessWidget {
 
                                               final String tooltipMessage =
                                                   isOtherAssigning
-                                                      ? 'Assignment in progress for another driver'
-                                                      : (isMaxReached
-                                                            ? 'Please choose another driver'
-                                                            : (hasAcceptedThis
-                                                                  ? 'Driver accepted order'
-                                                                  : (isCheckingThis
-                                                                        ? 'Checking driver acceptance...'
-                                                                        : (cooldown > 0
-                                                                              ? 'Please wait ${cooldown}s before assigning again'
-                                                                              : ''))));
+                                                  ? 'Assignment in progress for another driver'
+                                                  : (isMaxReached
+                                                        ? 'Please choose another driver'
+                                                        : (hasAcceptedThis
+                                                              ? 'Driver accepted order'
+                                                              : (isCheckingThis
+                                                                    ? 'Checking driver acceptance...'
+                                                                    : (cooldown >
+                                                                              0
+                                                                          ? 'Please wait ${cooldown}s before assigning again'
+                                                                          : ''))));
 
                                               return Tooltip(
                                                 message: tooltipMessage,
@@ -4446,8 +4582,8 @@ class OrderDetailsScreen extends StatelessWidget {
                                 text: controller.customer.value.isNotEmpty
                                     ? controller.customer.value
                                     : (controller.shippingName.value.isNotEmpty
-                                        ? controller.shippingName.value
-                                        : 'Christian Teigland'),
+                                          ? controller.shippingName.value
+                                          : 'Christian Teigland'),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   color: Color(0xFF1E293B),
@@ -4526,7 +4662,11 @@ class OrderDetailsScreen extends StatelessWidget {
                                 style: TextStyle(color: Color(0xFF64748B)),
                               ),
                               TextSpan(
-                                text: controller.assignedDriverName.value.isNotEmpty
+                                text:
+                                    controller
+                                        .assignedDriverName
+                                        .value
+                                        .isNotEmpty
                                     ? controller.assignedDriverName.value
                                     : 'Jhon Doe',
                                 style: const TextStyle(
@@ -4680,12 +4820,12 @@ class OrderDetailsScreen extends StatelessWidget {
           : '';
       final initials = driverName.trim().isNotEmpty
           ? driverName
-              .trim()
-              .split(' ')
-              .where((w) => w.isNotEmpty)
-              .map((w) => w[0].toUpperCase())
-              .take(2)
-              .join()
+                .trim()
+                .split(' ')
+                .where((w) => w.isNotEmpty)
+                .map((w) => w[0].toUpperCase())
+                .take(2)
+                .join()
           : 'D';
       final deliverToName = controller.shippingName.value.isNotEmpty
           ? controller.shippingName.value
@@ -4706,7 +4846,8 @@ class OrderDetailsScreen extends StatelessWidget {
           String time = act.timestamp;
           String title = act.title;
           final titleLower = act.title.toLowerCase();
-          final isDeliveredAct = (titleLower == 'delivered' ||
+          final isDeliveredAct =
+              (titleLower == 'delivered' ||
                   (titleLower.contains('deliver') &&
                       !titleLower.contains('out'))) ||
               titleLower.contains('received');
@@ -4716,13 +4857,17 @@ class OrderDetailsScreen extends StatelessWidget {
             continue;
           }
 
-          if (titleLower.contains('out') && controller.outForDeliveryTime.value.isNotEmpty) {
+          if (titleLower.contains('out') &&
+              controller.outForDeliveryTime.value.isNotEmpty) {
             time = controller.outForDeliveryTime.value;
-          } else if (titleLower.contains('transit') && controller.inTransitTime.value.isNotEmpty) {
+          } else if (titleLower.contains('transit') &&
+              controller.inTransitTime.value.isNotEmpty) {
             time = controller.inTransitTime.value;
-          } else if (titleLower.contains('pick') && controller.pickedUpTime.value.isNotEmpty) {
+          } else if (titleLower.contains('pick') &&
+              controller.pickedUpTime.value.isNotEmpty) {
             time = controller.pickedUpTime.value;
-          } else if (isDeliveredAct && controller.deliveredTime.value.isNotEmpty) {
+          } else if (isDeliveredAct &&
+              controller.deliveredTime.value.isNotEmpty) {
             time = controller.deliveredTime.value;
           }
 
@@ -4759,8 +4904,8 @@ class OrderDetailsScreen extends StatelessWidget {
         final pickupTimeStr = controller.pickedUpTime.value.isNotEmpty
             ? controller.pickedUpTime.value
             : (activities.isNotEmpty
-                ? (activities.first['time'] ?? 'Today')
-                : 'Today');
+                  ? (activities.first['time'] ?? 'Today')
+                  : 'Today');
         activities.insert(0, {
           'time': pickupTimeStr,
           'title': 'Driver picked up: $driverName',
@@ -4776,8 +4921,8 @@ class OrderDetailsScreen extends StatelessWidget {
         final inTransitTimeStr = controller.inTransitTime.value.isNotEmpty
             ? controller.inTransitTime.value
             : (activities.isNotEmpty
-                ? (activities.first['time'] ?? 'Today')
-                : 'Today');
+                  ? (activities.first['time'] ?? 'Today')
+                  : 'Today');
         activities.insert(0, {
           'time': inTransitTimeStr,
           'title': 'In Transit',
@@ -4793,8 +4938,8 @@ class OrderDetailsScreen extends StatelessWidget {
         final outTimeStr = controller.outForDeliveryTime.value.isNotEmpty
             ? controller.outForDeliveryTime.value
             : (activities.isNotEmpty
-                ? (activities.first['time'] ?? 'Today')
-                : 'Today');
+                  ? (activities.first['time'] ?? 'Today')
+                  : 'Today');
         activities.insert(0, {
           'time': outTimeStr,
           'title': 'Out for Delivery',
@@ -4804,7 +4949,8 @@ class OrderDetailsScreen extends StatelessWidget {
 
       final hasDelivered = activities.any((a) {
         final t = (a['title'] ?? '').toLowerCase();
-        return (t.contains('deliver') && !t.contains('out')) || t.contains('received');
+        return (t.contains('deliver') && !t.contains('out')) ||
+            t.contains('received');
       });
 
       // ONLY display "Received by $receiverName" if step >= 5 (i.e. after pressing "Mark as Delivered")
@@ -4812,8 +4958,8 @@ class OrderDetailsScreen extends StatelessWidget {
         final delTimeStr = controller.deliveredTime.value.isNotEmpty
             ? controller.deliveredTime.value
             : (activities.isNotEmpty
-                ? (activities.first['time'] ?? 'Today')
-                : 'Today');
+                  ? (activities.first['time'] ?? 'Today')
+                  : 'Today');
         activities.insert(0, {
           'time': delTimeStr,
           'title': 'Received by $receiverName',
@@ -4822,470 +4968,115 @@ class OrderDetailsScreen extends StatelessWidget {
       }
 
       return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 3 Info Cards Row (DRIVER, TRACKING, DELIVER TO)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. DRIVER Card
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFFE2E8F0),
-                        width: 1,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 3 Info Cards Row (DRIVER, TRACKING, DELIVER TO)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. DRIVER Card
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFFE2E8F0),
+                          width: 1,
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'DRIVER',
-                          style: TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0.4,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              alignment: Alignment.center,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFFEDF2F7),
-                              ),
-                              child: Text(
-                                initials,
-                                style: const TextStyle(
-                                  fontFamily: 'Public-Sans',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    driverName,
-                                    style: const TextStyle(
-                                      fontFamily: 'Public-Sans',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF1E293B),
-                                    ),
-                                  ),
-                                  if (driverPhone.isNotEmpty) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      driverPhone,
-                                      style: const TextStyle(
-                                        fontFamily: 'Public-Sans',
-                                        fontSize: 12,
-                                        color: Color(0xFF64748B),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE6F4EA),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'Accepted in Driver App',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'DRIVER',
                             style: TextStyle(
                               fontFamily: 'Public-Sans',
-                              fontSize: 11.5,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFF15803D),
+                              letterSpacing: 0.4,
+                              color: Color(0xFF94A3B8),
                             ),
                           ),
-                        ),
-                        if (driverVehicle.isNotEmpty) ...[
                           const SizedBox(height: 10),
-                          Text(
-                            driverVehicle,
-                            style: const TextStyle(
-                              fontFamily: 'Public-Sans',
-                              fontSize: 12,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        InkWell(
-                          onTap: () {},
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            height: 30,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Call driver',
-                                  style: TextStyle(
+                          Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFFEDF2F7),
+                                ),
+                                child: Text(
+                                  initials,
+                                  style: const TextStyle(
                                     fontFamily: 'Public-Sans',
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w700,
                                     color: Color(0xFF1E293B),
                                   ),
                                 ),
-                              ],
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      driverName,
+                                      style: const TextStyle(
+                                        fontFamily: 'Public-Sans',
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                    if (driverPhone.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        driverPhone,
+                                        style: const TextStyle(
+                                          fontFamily: 'Public-Sans',
+                                          fontSize: 12,
+                                          color: Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // 2. TRACKING Card
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFFE2E8F0),
-                        width: 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'TRACKING',
-                          style: TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0.4,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            const Text(
-                              'Tracking ID',
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE6F4EA),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'Accepted in Driver App',
                               style: TextStyle(
                                 fontFamily: 'Public-Sans',
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1E293B),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF15803D),
                               ),
                             ),
+                          ),
+                          if (driverVehicle.isNotEmpty) ...[
+                            const SizedBox(height: 10),
                             Text(
-                              controller.salesOrderId.value.isNotEmpty
-                                  ? controller.salesOrderId.value
-                                  : (controller.orderNo.value.isNotEmpty
-                                      ? controller.orderNo.value
-                                      : (controller.orderKey.value.isNotEmpty
-                                          ? controller.orderKey.value
-                                          : '[TRK-ID]')),
-                              style: const TextStyle(
-                                fontFamily: 'Public-Sans',
-                                fontSize: 12.5,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: () {},
-                              child: const Text(
-                                'Copy',
-                                style: TextStyle(
-                                  fontFamily: 'Public-Sans',
-                                  fontSize: 12,
-                                  color: Color(0xFFCF4340),
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: Color(0xFFCF4340),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: 'Public-Sans',
-                              fontSize: 12.5,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: 'ETA  ',
-                                style: TextStyle(color: Color(0xFF64748B)),
-                              ),
-                              TextSpan(
-                                text: 'Today, 4:30 PM',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: 'Public-Sans',
-                              fontSize: 12.5,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: 'Distance left  ',
-                                style: TextStyle(color: Color(0xFF64748B)),
-                              ),
-                              TextSpan(
-                                text: '12.4 km',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: 'Public-Sans',
-                              fontSize: 12.5,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: 'Last location  ',
-                                style: TextStyle(color: Color(0xFF64748B)),
-                              ),
-                              TextSpan(
-                                text: '2 min ago',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        InkWell(
-                          onTap: () {},
-                          child: const Text(
-                            'Open live map',
-                            style: TextStyle(
-                              fontFamily: 'Public-Sans',
-                              fontSize: 12.5,
-                              color: Color(0xFFCF4340),
-                              decoration: TextDecoration.underline,
-                              decorationColor: Color(0xFFCF4340),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // 3. DELIVER TO Card
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFFE2E8F0),
-                        width: 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'DELIVER TO',
-                          style: TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0.4,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          deliverToName,
-                          style: const TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          controller.shippingAddress.value.isNotEmpty
-                              ? [
-                                  controller.shippingAddress.value,
-                                  if (controller.shippingPincode.value.isNotEmpty &&
-                                      !controller.shippingAddress.value.contains(controller.shippingPincode.value))
-                                    controller.shippingPincode.value,
-                                ].join(' · ')
-                              : 'Address not available',
-                          style: const TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 12,
-                            height: 1.4,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: 'Public-Sans',
-                              fontSize: 12.5,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: 'Slot  ',
-                                style: TextStyle(color: Color(0xFF64748B)),
-                              ),
-                              TextSpan(
-                                text: '2 PM – 6 PM',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Note: [Delivery instructions]',
-                          style: TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 22),
-
-          // Delivery activity header
-          RichText(
-            text: const TextSpan(
-              style: TextStyle(
-                fontFamily: 'Public-Sans',
-                fontSize: 13,
-                color: Color(0xFF1E293B),
-              ),
-              children: [
-                TextSpan(
-                  text: 'Delivery activity',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                TextSpan(
-                  text: ' · synced live from Driver App',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w400,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-
-          // Activity timeline rows
-          ...List.generate(activities.length, (index) {
-            final item = activities[index];
-            final isLast = index == activities.length - 1;
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 100,
-                        child: Text(
-                          item['time']!,
-                          style: const TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item['title']!,
-                              style: const TextStyle(
-                                fontFamily: 'Public-Sans',
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1E293B),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              item['subtitle']!,
+                              driverVehicle,
                               style: const TextStyle(
                                 fontFamily: 'Public-Sans',
                                 fontSize: 12,
@@ -5293,78 +5084,292 @@ class OrderDetailsScreen extends StatelessWidget {
                               ),
                             ),
                           ],
-                        ),
+                          const SizedBox(height: 10),
+                          InkWell(
+                            onTap: () {},
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              height: 30,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Call driver',
+                                    style: TextStyle(
+                                      fontFamily: 'Public-Sans',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                if (!isLast)
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: Color(0xFFF1F5F9),
-                  ),
-              ],
-            );
-          }),
-
-          if (step < 5) ...[
-            const SizedBox(height: 14),
-
-            // Proof of delivery container
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Proof of delivery',
-                          style: TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Photo, signature and OTP will appear here once the driver completes delivery',
-                          style: TextStyle(
-                            fontFamily: 'Public-Sans',
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
+
+                  // 2. TRACKING Card
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFFE2E8F0),
+                          width: 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'TRACKING',
+                            style: TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: 0.4,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Text(
+                                'Tracking ID',
+                                style: TextStyle(
+                                  fontFamily: 'Public-Sans',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF1E293B),
+                                ),
+                              ),
+                              Text(
+                                controller.salesOrderId.value.isNotEmpty
+                                    ? controller.salesOrderId.value
+                                    : (controller.orderNo.value.isNotEmpty
+                                          ? controller.orderNo.value
+                                          : (controller
+                                                    .orderKey
+                                                    .value
+                                                    .isNotEmpty
+                                                ? controller.orderKey.value
+                                                : '[TRK-ID]')),
+                                style: const TextStyle(
+                                  fontFamily: 'Public-Sans',
+                                  fontSize: 12.5,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () {},
+                                child: const Text(
+                                  'Copy',
+                                  style: TextStyle(
+                                    fontFamily: 'Public-Sans',
+                                    fontSize: 12,
+                                    color: Color(0xFFCF4340),
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: Color(0xFFCF4340),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(
+                                fontFamily: 'Public-Sans',
+                                fontSize: 12.5,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: 'ETA  ',
+                                  style: TextStyle(color: Color(0xFF64748B)),
+                                ),
+                                TextSpan(
+                                  text: 'Today, 4:30 PM',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(
+                                fontFamily: 'Public-Sans',
+                                fontSize: 12.5,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: 'Distance left  ',
+                                  style: TextStyle(color: Color(0xFF64748B)),
+                                ),
+                                TextSpan(
+                                  text: '12.4 km',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(
+                                fontFamily: 'Public-Sans',
+                                fontSize: 12.5,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: 'Last location  ',
+                                  style: TextStyle(color: Color(0xFF64748B)),
+                                ),
+                                TextSpan(
+                                  text: '2 min ago',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          InkWell(
+                            onTap: () {},
+                            child: const Text(
+                              'Open live map',
+                              style: TextStyle(
+                                fontFamily: 'Public-Sans',
+                                fontSize: 12.5,
+                                color: Color(0xFFCF4340),
+                                decoration: TextDecoration.underline,
+                                decorationColor: Color(0xFFCF4340),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEDF2F7),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Awaiting',
-                      style: TextStyle(
-                        fontFamily: 'Public-Sans',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF475569),
+                  ),
+                  const SizedBox(width: 12),
+
+                  // 3. DELIVER TO Card
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFFE2E8F0),
+                          width: 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'DELIVER TO',
+                            style: TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: 0.4,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            deliverToName,
+                            style: const TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1E293B),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            controller.shippingAddress.value.isNotEmpty
+                                ? [
+                                    controller.shippingAddress.value,
+                                    if (controller
+                                            .shippingPincode
+                                            .value
+                                            .isNotEmpty &&
+                                        !controller.shippingAddress.value
+                                            .contains(
+                                              controller.shippingPincode.value,
+                                            ))
+                                      controller.shippingPincode.value,
+                                  ].join(' · ')
+                                : 'Address not available',
+                            style: const TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 12,
+                              height: 1.4,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(
+                                fontFamily: 'Public-Sans',
+                                fontSize: 12.5,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: 'Slot  ',
+                                  style: TextStyle(color: Color(0xFF64748B)),
+                                ),
+                                TextSpan(
+                                  text: '2 PM – 6 PM',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Note: [Delivery instructions]',
+                            style: TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -5372,33 +5377,188 @@ class OrderDetailsScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 22),
 
-            // Bottom Problem? Row
-            Row(
-              children: [
-                const Text(
-                  'Problem?',
-                  style: TextStyle(
-                    fontFamily: 'Public-Sans',
-                    fontSize: 12.5,
-                    color: Color(0xFF64748B),
-                  ),
+            // Delivery activity header
+            RichText(
+              text: const TextSpan(
+                style: TextStyle(
+                  fontFamily: 'Public-Sans',
+                  fontSize: 13,
+                  color: Color(0xFF1E293B),
                 ),
-                const SizedBox(width: 12),
-                _buildShippingActionBtn('Mark delivery failed', onTap: () {}),
-                const SizedBox(width: 8),
-                _buildShippingActionBtn('Reschedule', onTap: () {}),
-                const SizedBox(width: 8),
-                _buildShippingActionBtn('Cancel shipment', onTap: () {}),
-              ],
+                children: [
+                  TextSpan(
+                    text: 'Delivery activity',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  TextSpan(
+                    text: ' · synced live from Driver App',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 10),
+            const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+
+            // Activity timeline rows
+            ...List.generate(activities.length, (index) {
+              final item = activities[index];
+              final isLast = index == activities.length - 1;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 100,
+                          child: Text(
+                            item['time']!,
+                            style: const TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item['title']!,
+                                style: const TextStyle(
+                                  fontFamily: 'Public-Sans',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF1E293B),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                item['subtitle']!,
+                                style: const TextStyle(
+                                  fontFamily: 'Public-Sans',
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!isLast)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: Color(0xFFF1F5F9),
+                    ),
+                ],
+              );
+            }),
+
+            if (step < 5) ...[
+              const SizedBox(height: 14),
+
+              // Proof of delivery container
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Proof of delivery',
+                            style: TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1E293B),
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Photo, signature and OTP will appear here once the driver completes delivery',
+                            style: TextStyle(
+                              fontFamily: 'Public-Sans',
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEDF2F7),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'Awaiting',
+                        style: TextStyle(
+                          fontFamily: 'Public-Sans',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Bottom Problem? Row
+              Row(
+                children: [
+                  const Text(
+                    'Problem?',
+                    style: TextStyle(
+                      fontFamily: 'Public-Sans',
+                      fontSize: 12.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _buildShippingActionBtn('Mark delivery failed', onTap: () {}),
+                  const SizedBox(width: 8),
+                  _buildShippingActionBtn('Reschedule', onTap: () {}),
+                  const SizedBox(width: 8),
+                  _buildShippingActionBtn('Cancel shipment', onTap: () {}),
+                ],
+              ),
+            ],
           ],
-        ],
-      ),
-    );
-  });
-}
+        ),
+      );
+    });
+  }
 
   Widget _buildShippingActionBtn(String label, {required VoidCallback onTap}) {
     return InkWell(
