@@ -1,3 +1,5 @@
+import 'package:admin_app/views/item_details_screen.dart';
+import 'package:admin_app/views/item_list_screen.dart';
 import 'package:admin_app/views/order_details_screen.dart';
 import 'package:admin_app/views/order_list_screen.dart';
 import 'package:admin_app/views/payment_details_screen.dart';
@@ -46,6 +48,8 @@ class BulkifyAdminApp extends StatelessWidget {
           page: () => const PaymentDetailsScreen(),
         ),
         GetPage(name: '/payments', page: () => const PaymentListScreen()),
+        GetPage(name: '/items', page: () => const ItemListScreen()),
+        GetPage(name: '/item-details', page: () => const ItemDetailsScreen()),
       ],
     );
   }

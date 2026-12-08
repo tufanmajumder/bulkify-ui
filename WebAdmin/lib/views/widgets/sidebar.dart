@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:admin_app/service/auth_service.dart';
 import 'package:admin_app/utils/asset_manager.dart';
+import 'package:admin_app/views/item_list_screen.dart';
 import 'package:admin_app/views/order_list_screen.dart';
 import 'package:admin_app/views/payment_list_screen.dart';
 import 'package:admin_app/views/users_screen.dart';
@@ -38,9 +39,14 @@ class _SidebarState extends State<Sidebar> {
         currentRoute == '/payments' ||
         currentRoute == '/payment-details' ||
         routeLower.contains('payment');
+    final isItemsActive =
+        currentRoute == '/items' ||
+        currentRoute == '/item-details' ||
+        routeLower.contains('item');
     final isOrdersActive =
         (currentRoute == '/orders' || routeLower.contains('order')) &&
-        !isPaymentsActive;
+        !isPaymentsActive &&
+        !isItemsActive;
     final isUsersActive =
         currentRoute == '/users' ||
         currentRoute == '/user-profile' ||
@@ -50,7 +56,8 @@ class _SidebarState extends State<Sidebar> {
         (currentRoute == '/' &&
             !isOrdersActive &&
             !isUsersActive &&
-            !isPaymentsActive);
+            !isPaymentsActive &&
+            !isItemsActive);
 
     return MouseRegion(
       onEnter: (_) {
@@ -115,7 +122,8 @@ class _SidebarState extends State<Sidebar> {
                       isDashboardActive &&
                       !isOrdersActive &&
                       !isUsersActive &&
-                      !isPaymentsActive,
+                      !isPaymentsActive &&
+                      !isItemsActive,
                   isExpanded: isExpanded,
                   onTap: () {
                     Get.offAll(
@@ -157,6 +165,19 @@ class _SidebarState extends State<Sidebar> {
                     Get.offAll(
                       () => const PaymentListScreen(),
                       routeName: '/payments',
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildNavItem(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Items',
+                  isSelected: isItemsActive,
+                  isExpanded: isExpanded,
+                  onTap: () {
+                    Get.offAll(
+                      () => const ItemListScreen(),
+                      routeName: '/items',
                     );
                   },
                 ),

@@ -58,6 +58,7 @@ class AuthService extends GetxService {
     } catch (e) {
       //if (kDebugMode) debugPrint('[AuthService] Error loading token: $e');
     }
+    //print("AuthToken...$authToken");
     return authToken;
   }
 
