@@ -5,7 +5,10 @@ import '../../core/constants/asset_manager.dart';
 import '../../core/constants/colors.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/home_provider.dart';
+import '../category/fruits_vegetables_screen.dart';
+import '../search/search_screen.dart';
 import '../welcome/welcome_landing_screen.dart';
+import '../widgets/deliver_to_bottom_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   final String location;
@@ -42,96 +45,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _showLocationPicker(BuildContext context) {
-    final isTablet = Responsive.isTablet(context);
-    final locations = [
-      'Salt Lake - Tomorrow 6-8 AM',
-      'Park Street - Tomorrow 6-8 AM',
-      'New Town - Tomorrow 7-9 AM',
-      'HSR Layout - Tomorrow 6-8 AM',
-      'Indiranagar - Tomorrow 7-9 AM',
-    ];
+    final currentSlot = ref.read(deliverySlotProvider);
+    final isParkStreet = currentSlot.contains('Park Street');
 
-    showModalBottomSheet(
+    DeliverToBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: isTablet ? 480 : double.infinity,
-            ),
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 8,
-                        ),
-                        child: Text(
-                          'Choose Delivery Slot',
-                          style: TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const Divider(),
-                      for (final loc in locations)
-                        ListTile(
-                          leading: const Icon(
-                            Icons.location_on_outlined,
-                            color: AppColors.primary,
-                          ),
-                          title: Text(
-                            loc,
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          trailing: ref.watch(deliverySlotProvider) == loc
-                              ? const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: AppColors.primary,
-                                )
-                              : null,
-                          onTap: () {
-                            ref.read(deliverySlotProvider.notifier).state = loc;
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
+      initialSelectedId: isParkStreet ? 'kitchen_2' : 'kitchen_1',
+      onLocationSelected: (outlet) {
+        final newSlot = '${outlet.name.split('-').last.trim()} - Tomorrow 6-8 AM';
+        ref.read(deliverySlotProvider.notifier).state = newSlot;
       },
     );
   }
@@ -458,59 +380,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   // ==========================================================================
-  // 3. SEARCH BAR (With Mic & Camera Icons)
+  // 3. SEARCH BAR (With Mic & Camera Icons - Tapping opens SearchScreen)
   // ==========================================================================
   Widget _buildSearchBar(BuildContext context) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FA),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 21),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              onChanged: (val) =>
-                  ref.read(searchQueryProvider.notifier).state = val,
-              style: const TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 13.5,
-                color: Color(0xFF1E293B),
-              ),
-              decoration: const InputDecoration(
-                hintText: "Search 'Onion 25 kg'",
-                hintStyle: TextStyle(
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SearchScreen()),
+        );
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8F9FA),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.search_rounded, color: Color(0xFF94A3B8), size: 21),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "Search 'Onion 25 kg'",
+                style: TextStyle(
                   fontFamily: 'Montserrat',
                   fontSize: 13.5,
                   color: Color(0xFF94A3B8),
                   fontWeight: FontWeight.w400,
                 ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
               ),
             ),
-          ),
-          const Icon(
-            Icons.mic_none_rounded,
-            color: Color(0xFF64748B),
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          const Icon(
-            Icons.camera_alt_outlined,
-            color: Color(0xFF64748B),
-            size: 20,
-          ),
-        ],
+            Icon(Icons.mic_none_rounded, color: Color(0xFF64748B), size: 20),
+            SizedBox(width: 12),
+            Icon(Icons.camera_alt_outlined, color: Color(0xFF64748B), size: 20),
+          ],
+        ),
       ),
     );
   }
@@ -1017,8 +925,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             InkWell(
               onTap: () {
-                ref.read(bottomNavIndexProvider.notifier).state =
-                    1; // Switch to Browse
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const FruitsVegetablesScreen(),
+                  ),
+                );
               },
               child: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 4),
@@ -1272,10 +1184,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             Row(
               children: [
-                const Icon(
-                  Icons.shopping_bag_outlined,
-                  color: Colors.white,
-                  size: 20,
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Image.asset(
+                    AppAssets.cartBag,
+                    width: 14,
+                    height: 15,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.shopping_bag_outlined,
+                      color: Colors.white,
+                      size: 15,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Text(

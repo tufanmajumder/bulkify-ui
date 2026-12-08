@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/colors.dart';
 import '../../core/utils/responsive.dart';
+import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
+import '../widgets/deliver_to_bottom_sheet.dart';
 
 class WelcomeLandingScreen extends ConsumerStatefulWidget {
   const WelcomeLandingScreen({super.key});
@@ -14,104 +16,18 @@ class WelcomeLandingScreen extends ConsumerStatefulWidget {
 }
 
 class _WelcomeLandingScreenState extends ConsumerState<WelcomeLandingScreen> {
-  String _selectedLocation = '700091 · Salt Lake';
+  String _selectedLocation = '700016 · Park Street';
 
   void _showLocationPicker() {
-    final isTablet = Responsive.isTablet(context);
-
-    showModalBottomSheet(
+    DeliverToBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final locations = [
-          '700091 · Salt Lake, Kolkata',
-          '700020 · Park Street, Kolkata',
-          '700156 · New Town, Kolkata',
-          '560102 · HSR Layout, Bengaluru',
-          '45 Roker Terrace, London',
-        ];
-
-        return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: isTablet ? 480 : double.infinity,
-            ),
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Drag handle for iOS & Android
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 8,
-                        ),
-                        child: Text(
-                          'Select Delivery Location',
-                          style: TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const Divider(),
-                      for (final loc in locations)
-                        ListTile(
-                          leading: const Icon(
-                            Icons.location_on_outlined,
-                            color: AppColors.primary,
-                          ),
-                          title: Text(
-                            loc,
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          trailing: _selectedLocation == loc
-                              ? const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: AppColors.primary,
-                                )
-                              : null,
-                          onTap: () {
-                            setState(() {
-                              _selectedLocation = loc.contains('·')
-                                  ? loc.split(',')[0]
-                                  : loc;
-                            });
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
+      initialSelectedId: _selectedLocation.contains('Park Street')
+          ? 'kitchen_2'
+          : 'kitchen_1',
+      onLocationSelected: (outlet) {
+        setState(() {
+          _selectedLocation = outlet.displayShort;
+        });
       },
     );
   }
@@ -126,7 +42,14 @@ class _WelcomeLandingScreenState extends ConsumerState<WelcomeLandingScreen> {
   }
 
   void _showLoginSheet() {
-    _navigateToHome();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoginScreen(
+          location: _selectedLocation,
+        ),
+      ),
+    );
   }
 
   @override
@@ -420,74 +343,78 @@ class _WelcomeLandingScreenState extends ConsumerState<WelcomeLandingScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         // Deliver To Location Pill
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8F9FA),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE9ECEF), width: 1.2),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDEEEB),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFF8D7DA),
-                    width: 0.8,
+        InkWell(
+          onTap: _showLocationPicker,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8F9FA),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE9ECEF), width: 1.2),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFDEEEB),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFFF8D7DA),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.location_on_outlined,
+                    color: Color(0xFF8F0F0A),
+                    size: 18,
                   ),
                 ),
-                child: const Icon(
-                  Icons.location_on_outlined,
-                  color: Color(0xFF8F0F0A),
-                  size: 18,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Deliver to',
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 11,
+                          color: Color(0xFF6C757D),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        _selectedLocation,
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF212529),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Deliver to',
+                InkWell(
+                  onTap: _showLocationPicker,
+                  borderRadius: BorderRadius.circular(6),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Text(
+                      'Change',
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 11,
-                        color: Color(0xFF6C757D),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    Text(
-                      _selectedLocation,
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF212529),
+                        color: Color(0xFF8F0F0A),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: _showLocationPicker,
-                borderRadius: BorderRadius.circular(6),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Text(
-                    'Change',
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF8F0F0A),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
 
