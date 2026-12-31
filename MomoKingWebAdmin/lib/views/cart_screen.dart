@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/vegetable_product.dart';
 import '../providers/vegetables_provider.dart';
+import 'my_account_screen.dart';
 import 'my_order_screen.dart';
 import 'select_address_screen.dart';
 
@@ -35,46 +36,49 @@ class CartScreen extends ConsumerWidget {
           ),
           child: SafeArea(
             bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: Color(0xFF2AB3B1),
-                      size: 22,
+            child: SizedBox(
+              height: 58,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Color(0xFF2AB3B1),
+                        size: 22,
+                      ),
+                      onPressed: () => Navigator.pop(context),
                     ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  const SizedBox(width: 4),
-                  const Expanded(
-                    child: Text(
-                      'Cart',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: titleColor,
+                    const SizedBox(width: 4),
+                    const Expanded(
+                      child: Text(
+                        'Cart',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: titleColor,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.menu_rounded,
-                      color: titleColor,
-                      size: 24,
+                    IconButton(
+                      icon: const Icon(
+                        Icons.menu_rounded,
+                        color: titleColor,
+                        size: 24,
+                      ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Cart Menu'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
                     ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Cart Menu'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -247,10 +251,10 @@ class CartScreen extends ConsumerWidget {
                         label: 'Account',
                         isSelected: false,
                         onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Account'),
-                              duration: Duration(seconds: 1),
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const MyAccountScreen(),
                             ),
                           );
                         },

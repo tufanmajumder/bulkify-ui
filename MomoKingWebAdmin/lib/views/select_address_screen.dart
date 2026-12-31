@@ -169,9 +169,11 @@ class SelectAddressScreen extends ConsumerWidget {
           ),
           child: SafeArea(
             bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
+            child: SizedBox(
+              height: 58,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
                 children: [
                   IconButton(
                     icon: const Icon(
@@ -235,6 +237,7 @@ class SelectAddressScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
             ),
           ),
         ),

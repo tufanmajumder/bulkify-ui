@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/vegetable_product.dart';
 import '../providers/vegetables_provider.dart';
 import 'cart_screen.dart';
+import 'my_account_screen.dart';
 import 'my_order_screen.dart';
 
 class VegetablesScreen extends ConsumerWidget {
@@ -222,9 +223,11 @@ class VegetablesScreen extends ConsumerWidget {
           ),
           child: SafeArea(
             bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
+            child: SizedBox(
+              height: 58,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
                 children: [
                   IconButton(
                     icon: const Icon(
@@ -319,6 +322,7 @@ class VegetablesScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
             ),
           ),
         ),
@@ -458,10 +462,10 @@ class VegetablesScreen extends ConsumerWidget {
                       label: 'Account',
                       isSelected: false,
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Account'),
-                            duration: Duration(seconds: 1),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const MyAccountScreen(),
                           ),
                         );
                       },

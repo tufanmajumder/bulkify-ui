@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/orders_provider.dart';
 import '../providers/vegetables_provider.dart';
 import 'cart_screen.dart';
+import 'my_account_screen.dart';
 import 'order_detail_screen.dart';
 
 class MyOrderScreen extends ConsumerStatefulWidget {
@@ -73,63 +74,75 @@ class _MyOrderScreenState extends ConsumerState<MyOrderScreen>
 
     final Widget phoneContent = Scaffold(
       backgroundColor: bodyBg,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(58),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: surfaceColor,
+            border: Border(bottom: BorderSide(color: dividerColor, width: 1)),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: SizedBox(
+              height: 58,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: accentTeal,
+                        size: 22,
+                      ),
+                      onPressed: () {
+                        Navigator.popUntil(
+                          context,
+                          (route) => route.isFirst,
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 4),
+                    const Expanded(
+                      child: Text(
+                        'My Order',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: titleColor,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.menu_rounded,
+                        color: titleColor,
+                        size: 24,
+                      ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('My Order Menu'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
       body: Column(
         children: [
-          // Top AppBar + TabBar Container
+          // TabBar Container
           Container(
             color: surfaceColor,
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  // Header Row
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: accentTeal,
-                            size: 22,
-                          ),
-                          onPressed: () {
-                            Navigator.popUntil(
-                              context,
-                              (route) => route.isFirst,
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 4),
-                        const Expanded(
-                          child: Text(
-                            'My Order',
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: titleColor,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.menu_rounded,
-                            color: titleColor,
-                            size: 24,
-                          ),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('My Order Menu'),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
+            child: Column(
+              children: [
                   // Tab Bar
                   Container(
                     decoration: const BoxDecoration(
@@ -164,7 +177,6 @@ class _MyOrderScreenState extends ConsumerState<MyOrderScreen>
                   ),
                 ],
               ),
-            ),
           ),
 
           // Orders List
@@ -235,10 +247,10 @@ class _MyOrderScreenState extends ConsumerState<MyOrderScreen>
                   label: 'Account',
                   isSelected: false,
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Account'),
-                        duration: Duration(seconds: 1),
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const MyAccountScreen(),
                       ),
                     );
                   },
